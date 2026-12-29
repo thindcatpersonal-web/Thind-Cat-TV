@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Thind-C-TV</title>
+<meta name="claude:search" content="Thind-C-TV is an online TV site. Viewers create a 4-digit TV code, log in and watch channels using watch credits. Developers add channels and schedule video uploads.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef0f6;--card:#fff;--ink:#1b2040;--line:#c9cde0;--accent:#ffc531;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12152a;--card:#1c2140;--ink:#eef0ff;--line:#3a4170;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#12152a;--card:#1c2140;--ink:#eef0ff;--line:#3a4170;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:16px}h1{font-size:2.6rem;margin:8px 0 16px}h2{margin:0 0 12px}
+.bars{height:10px;background:linear-gradient(90deg,#eee 0 14%,#fd0 0 28%,#0cc 0 43%,#0b4 0 57%,#c3c 0 71%,#d22 0 86%,#22c 0)}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+label{display:block;margin:10px 0 4px;font-weight:600}
+input,textarea,select{width:100%;padding:10px;font:inherit;background:var(--bg);color:var(--ink);border:2px solid var(--line);border-radius:8px}
+button{font:inherit;font-weight:800;padding:10px 16px;margin-top:12px;border:0;border-radius:8px;background:var(--accent);color:#1b2040;cursor:pointer}
+:focus-visible{outline:3px solid #0aa;outline-offset:2px}[hidden]{display:none!important}
+.msg{min-height:1.2em;margin:8px 0 0;font-weight:600}
+#screen{position:relative;background:#000;color:#fff;border:12px solid #232946;border-radius:20px;aspect-ratio:16/9;overflow:hidden}
+#vid{width:100%;height:100%;object-fit:contain}
+#cover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px;background:#000}
+#cover .bars{position:absolute;top:0;left:0;right:0;height:18%}
+#exit{position:absolute;bottom:10px;right:10px}
+#screen.full{position:fixed;inset:0;z-index:9;border:0;border-radius:0;aspect-ratio:auto;width:100%;height:100%}
+.panel{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0}
+.ctl{flex:1;min-width:200px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:8px;text-align:center;font-weight:600}
+.ctl button{margin:0;font-size:1.3rem;min-width:48px}
+li{margin:8px 0}li button{margin:0 0 0 8px;padding:4px 10px}
+</style>
+</head>
+<body>
+<div class="bars"></div>
+<main>
+<h1>Thind-C-TV</h1>
+<p id="status" class="msg">Connecting…</p>
+
+<section id="login" class="split" hidden>
+ <div class="card">
+  <h2>Watch TV</h2>
+  <button id="gen">Generate TV Code</button>
+  <div id="signup" hidden>
+   <p>Your TV code is <b id="newcode" style="font-size:2rem"></b></p>
+   <label for="np">Password (4 or more letters or digits)</label><input id="np" type="password">
+   <label for="nn">Name</label><input id="nn" maxlength="30">
+   <button id="submit">Submit</button>
+  </div>
+  <div id="signin">
+   <label for="code">Code</label><input id="code" inputmode="numeric" maxlength="4">
+   <label for="pw">Password</label><input id="pw" type="password">
+   <button id="go">Log in</button>
+  </div>
+  <p id="vmsg" class="msg" role="status"></p>
+ </div>
+ <div class="card">
+  <h2>Developers only</h2>
+  <label for="secret">Secret password</label><input id="secret" type="password">
+  <button id="devgo">Open developer page</button>
+  <p id="dmsg" class="msg" role="status"></p>
+ </div>
+</section>
+
+<section id="tv" hidden>
+ <p>Welcome, <b id="who"></b></p>
+ <div id="screen">
+  <video id="vid" playsinline></video>
+  <div id="cover"><div class="bars"></div><h2 id="covertext"></h2><button id="play" hidden>Play</button></div>
+  <button id="exit" hidden>Exit full screen</button>
+ </div>
+ <div class="panel">
+  <div class="ctl"><button id="chL" aria-label="Previous channel">&lt;</button><span id="chname"></span><button id="chR" aria-label="Next channel">&gt;</button></div>
+  <div class="ctl"><button id="volL" aria-label="Volume down">&lt;</button><span id="vol"></span><button id="volR" aria-label="Volume up">&gt;</button></div>
+  <div class="ctl" style="justify-content:center">Credits left: <span id="credits"></span></div>
+ </div>
+ <button id="fs">Full screen</button> <button id="out">Log out</button>
+ <div class="card" style="margin-top:14px"><h2 id="ntitle"></h2><p id="ndesc"></p></div>
+</section>
+
+<section id="dev" hidden>
+ <div class="card"><h2>Create a channel</h2>
+  <label for="cname">Channel name</label><input id="cname" maxlength="40"><button id="addch">Create channel</button></div>
+ <div class="card"><h2>Schedule a video</h2>
+  <label for="vch">Channel</label><select id="vch"></select>
+  <label for="vfile">Video file (MP4 or WebM)</label><input id="vfile" type="file" accept="video/mp4,video/webm">
+  <label for="vtitle">Title</label><input id="vtitle" maxlength="80">
+  <label for="vdesc">Description</label><textarea id="vdesc" rows="3" maxlength="500"></textarea>
+  <label for="vwhen">Post time (leave empty to post now)</label><input id="vwhen" type="datetime-local">
+  <button id="up">Upload video</button><p id="umsg" class="msg" role="status"></p></div>
+ <div class="card"><h2>Schedule</h2><div id="list"></div></div>
+ <button id="back">Back to login</button>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const ls={get(k){try{return localStorage.getItem('tctv-'+k)}catch(e){return null}},set(k,v){try{localStorage.setItem('tctv-'+k,v)}catch(e){}}};
+let db=null,assets=null,channels=[],videos=[],user=null,ch=0,cur=null,timer=null,unsaved=0,volume=7;
+const builtIn={id:'thind-serve',name:'Thind Serve',at:0};
+const allCh=()=>[builtIn,...channels];
+const page=p=>['login','tv','dev'].forEach(s=>$(s).hidden=s!==p);
+const hash=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const say=(id,t)=>$(id).textContent=t;
+const fail=id=>e=>say(id,'Could not save or load. Check your connection and free storage space. ('+(e.code||e.message)+')');
+
+
+const read=()=>JSON.parse(ls.get('data')||'{}'),subs={};
+const emit=n=>subs[n]?.({docs:Object.entries(read()).filter(([k])=>k.startsWith(n+'/')).map(([k,v])=>({id:k.split('/')[1],data:()=>v}))});
+const write=(p,v)=>{const d=read();v?d[p]=v:delete d[p];localStorage.setItem('tctv-data',JSON.stringify(d));emit(p.split('/')[0])};
+const localDb={doc:p=>({get:async()=>({exists:p in read(),data:()=>read()[p]}),set:async v=>write(p,v),update:async v=>write(p,{...read()[p],...v}),delete:async()=>write(p)}),
+ collection:n=>({onSnapshot:f=>{subs[n]=f;emit(n)}})};
+const idb=(mode,fn)=>new Promise((ok,no)=>{const o=indexedDB.open('tctv',1);o.onupgradeneeded=()=>o.result.createObjectStore('v');o.onerror=()=>no(o.error);
+ o.onsuccess=()=>{const t=o.result.transaction('v',mode),r=fn(t.objectStore('v'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)}});
+const urls={};
+const localAssets={upload:async f=>{const id='f'+Date.now();await idb('readwrite',s=>s.put(f,id));return{id}},delete:id=>idb('readwrite',s=>s.delete(id)),
+ url:async id=>urls[id]||=URL.createObjectURL(await idb('readonly',s=>s.get(id)))};
+async function start(){
+ db=localDb;assets=localAssets;
+ say('status','');
+ page('login');
+ const pending=ls.get('pending');
+ $('gen').hidden=!!ls.get('used');
+ if(pending){$('newcode').textContent=pending;$('signup').hidden=false;$('signin').hidden=true}
+ if(!db){['gen','submit','go','devgo'].forEach(i=>$(i).disabled=true);return}
+ const watch=(name,fn)=>db.collection(name).onSnapshot(s=>{fn(s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.at-b.at));refresh()},fail('status'));
+ watch('channels',r=>channels=r);watch('videos',r=>videos=r);
+}
+
+$('gen').onclick=async()=>{
+ $('gen').disabled=true;
+ try{
+  let c,tries=0;
+  do{c=String(1000+Math.floor(Math.random()*9000))}while((await db.doc('codes/'+c).get()).exists&&++tries<50);
+  if(tries>=50)return say('vmsg','No free code found.');
+  ls.set('used','1');ls.set('pending',c);
+  $('gen').hidden=true;$('signin').hidden=true;$('signup').hidden=false;$('newcode').textContent=c;
+ }catch(e){fail('vmsg')(e);$('gen').disabled=false}
+};
+$('submit').onclick=async()=>{
+ const c=ls.get('pending')||$('newcode').textContent,p=$('np').value,n=$('nn').value.trim();
+ if(!/^[A-Za-z0-9]{4,}$/.test(p))return say('vmsg','Use 4 or more letters or digits for the password.');
+ if(!n)return say('vmsg','Type your name.');
+ try{
+  await db.doc('codes/'+c).set({name:n,pass:await hash(c+p),credits:6000});
+  ls.set('pending','');$('signup').hidden=true;$('signin').hidden=false;$('code').value=c;
+  say('vmsg','Saved. Your code is '+c+'. Type your password to log in.');
+ }catch(e){fail('vmsg')(e)}
+};
+$('go').onclick=async()=>{
+ const c=$('code').value.trim();
+ if(!/^\d{4}$/.test(c))return say('vmsg','The code is 4 digits.');
+ try{
+  const s=await db.doc('codes/'+c).get();
+  if(!s.exists)return say('vmsg','That code does not exist.');
+  if(s.data().pass!==await hash(c+$('pw').value))return say('vmsg','Wrong password.');
+  user={code:c,name:s.data().name,credits:s.data().credits};
+  $('pw').value='';say('vmsg','');say('who',user.name);page('tv');cur=null;refresh();
+  timer=setInterval(tick,1000);
+ }catch(e){fail('vmsg')(e)}
+};
+
+const queue=()=>videos.filter(v=>v.channel===allCh()[ch].id&&v.at<=Date.now());
+function refresh(){
+ const sel=$('vch').value;
+ $('vch').replaceChildren(...allCh().map(c=>new Option(c.name,c.id)));
+ if(sel)$('vch').value=sel;
+ drawList();
+ if(!user)return;
+ ch%=allCh().length;
+ say('chname',allCh()[ch].name);say('credits',user.credits);say('vol','Volume '+volume);
+ $('vid').volume=volume/10;
+ if(user.credits<=0)return off('You have no credits left.');
+ const q=queue();
+ if(!q.length)return off('Nothing is on '+allCh()[ch].name+' yet.');
+ if(!cur||!q.some(v=>v.id===cur.id))load(q[0]);
+}
+function off(text){
+ cur=null;$('vid').pause();$('vid').removeAttribute('src');$('vid').load();
+ $('cover').hidden=false;$('play').hidden=true;say('covertext',text);
+ say('ntitle','Nothing showing');say('ndesc','');
+}
+function load(v){
+ cur=v;say('ntitle',v.title);say('ndesc',v.desc);
+ assets.url(v.asset).then(u=>{if(cur===v){$('vid').src=u;playNow()}}).catch(fail('status'));
+}
+function playNow(){
+ $('vid').play().then(()=>$('cover').hidden=true).catch(()=>{$('cover').hidden=false;$('play').hidden=false;say('covertext','Press Play to watch')});
+}
+$('play').onclick=playNow;
+$('vid').onended=()=>{const q=queue();if(!q.length)return refresh();load(q[(q.findIndex(v=>v.id===cur.id)+1)%q.length])};
+function save(){
+ if(!user||!unsaved)return;
+ unsaved=0;db.doc('codes/'+user.code).update({credits:user.credits}).catch(fail('status'));
+}
+function tick(){
+ const v=$('vid');
+ if(!cur)return refresh();
+ if(v.paused||v.readyState<3)return;
+ user.credits=Math.max(0,user.credits-1);unsaved++;say('credits',user.credits);
+ if(unsaved>=5||!user.credits)save();
+ if(!user.credits)refresh();
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){save();if(user)$('vid').pause()}else if(cur)playNow()});
+const flip=d=>{ch=(ch+d+allCh().length)%allCh().length;cur=null;refresh()};
+$('chL').onclick=()=>flip(-1);$('chR').onclick=()=>flip(1);
+const loud=d=>{volume=Math.min(10,Math.max(0,volume+d));refresh()};
+$('volL').onclick=()=>loud(-1);$('volR').onclick=()=>loud(1);
+function full(on){
+ $('screen').classList.toggle('full',on);$('exit').hidden=!on;
+ if(on)$('screen').requestFullscreen?.().catch(()=>{});
+ else if(document.fullscreenElement)document.exitFullscreen();
+}
+$('fs').onclick=()=>full(true);$('exit').onclick=()=>full(false);
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)full(false)});
+$('out').onclick=()=>{save();clearInterval(timer);off('');user=null;full(false);page('login')};
+
+$('devgo').onclick=()=>{
+ if($('secret').value!=='TC-13-YT')return say('dmsg','Wrong password.');
+ $('secret').value='';say('dmsg','');page('dev');refresh();
+};
+$('back').onclick=()=>page('login');
+$('addch').onclick=async()=>{
+ const n=$('cname').value.trim();if(!n)return;
+ try{await db.doc('channels/c'+Date.now()).set({name:n,at:Date.now()});$('cname').value=''}catch(e){fail('status')(e)}
+};
+$('up').onclick=async()=>{
+ const f=$('vfile').files[0],t=$('vtitle').value.trim(),d=$('vdesc').value.trim(),w=$('vwhen').value;
+ if(!assets)return say('umsg','Uploading is not available for your account on this site.');
+ if(!f||!t||!d)return say('umsg','Choose a video and fill in the title and description.');
+ $('up').disabled=true;say('umsg','Uploading…');
+ try{
+  const a=await assets.upload(f);
+  await db.doc('videos/v'+Date.now()).set({channel:$('vch').value,title:t,desc:d,asset:a.id,at:w?new Date(w).getTime():Date.now()});
+  ['vfile','vtitle','vdesc','vwhen'].forEach(i=>$(i).value='');say('umsg','Video scheduled.');
+ }catch(e){say('umsg','Upload failed: '+e.message)}
+ $('up').disabled=false;
+};
+function drawList(){
+ $('list').replaceChildren(...allCh().map(c=>{
+  const box=document.createElement('div'),h=document.createElement('h3'),ol=document.createElement('ol');
+  h.textContent=c.name;
+  videos.filter(v=>v.channel===c.id).forEach(v=>{
+   const li=document.createElement('li'),b=document.createElement('button');
+   li.textContent=v.title+', '+new Date(v.at).toLocaleString();
+   b.textContent='Remove';
+   b.onclick=async()=>{
+    if(b.textContent==='Remove')return b.textContent='Confirm remove';
+    try{await db.doc('videos/'+v.id).delete();await assets?.delete(v.asset)}catch(e){fail('status')(e)}
+   };
+   li.append(b);ol.append(li);
+  });
+  box.append(h,ol);return box;
+ }));
+}
+start();
+</script>
+</body>
+</html>
